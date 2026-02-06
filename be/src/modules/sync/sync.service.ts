@@ -533,16 +533,43 @@ export class SyncService {
   private async upsertCountries(queryRunner: QueryRunner, items: TaxonomyItem[]) {
     const ids: number[] = [];
     for (const item of items) {
-      if (item.code) {
+      const name = item.name?.trim();
+      if (!name) continue;
+      const code = item.code ? String(item.code) : item.slug ? String(item.slug) : slugify(String(name));
+      if (code) {
+        const existingByCode = await queryRunner.query(
+          'SELECT id FROM countries WHERE code = $1 LIMIT 1',
+          [code],
+        );
+        if (existingByCode[0]?.id) {
+          await queryRunner.query('UPDATE countries SET name = $1 WHERE id = $2', [
+            name,
+            existingByCode[0].id,
+          ]);
+          ids.push(existingByCode[0].id);
+          continue;
+        }
+
+        const existingByName = await queryRunner.query(
+          'SELECT id FROM countries WHERE name = $1 LIMIT 1',
+          [name],
+        );
+        if (existingByName[0]?.id) {
+          await queryRunner.query('UPDATE countries SET code = $1 WHERE id = $2', [
+            code,
+            existingByName[0].id,
+          ]);
+          ids.push(existingByName[0].id);
+          continue;
+        }
+
         const rows = await queryRunner.query(
           `
           INSERT INTO countries (code, name)
           VALUES ($1, $2)
-          ON CONFLICT (code)
-          DO UPDATE SET name = EXCLUDED.name
           RETURNING id;
           `,
-          [item.code, item.name],
+          [code, name],
         );
         if (rows[0]?.id) {
           ids.push(rows[0].id);
@@ -552,7 +579,7 @@ export class SyncService {
 
       const existing = await queryRunner.query(
         'SELECT id FROM countries WHERE name = $1 LIMIT 1',
-        [item.name],
+        [name],
       );
       if (existing[0]?.id) {
         ids.push(existing[0].id);
@@ -561,7 +588,7 @@ export class SyncService {
 
       const inserted = await queryRunner.query(
         'INSERT INTO countries (name) VALUES ($1) RETURNING id',
-        [item.name],
+        [name],
       );
       if (inserted[0]?.id) ids.push(inserted[0].id);
     }

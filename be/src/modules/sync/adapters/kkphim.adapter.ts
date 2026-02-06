@@ -42,8 +42,7 @@ export class KkphimPayloadAdapter implements PayloadAdapter {
       genres: (movie?.category || []).map((g: any) => ({ name: g.name || g, slug: g.slug })),
       countries: (movie?.country || []).map((c: any) => {
         const name = c.name || c;
-        const rawCode = c.slug || c.code || null;
-        const code = rawCode && String(rawCode).length <= 10 ? String(rawCode) : null;
+        const code = c.slug ? String(c.slug) : slugify(String(name));
         return { name, code };
       }),
       tags: [],
