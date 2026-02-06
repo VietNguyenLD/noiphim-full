@@ -1,0 +1,12 @@
+version: "3.9"
+
+services:
+  fe:
+    build:
+      context: ../fe
+    ports:
+      - "3001:3000"
+    volumes:
+      - ../fe:/app
+      - /app/node_modules
+    command: sh -c "npm ci && npm run dev -- --hostname 0.0.0.0 --port 3000"
